@@ -37,7 +37,6 @@
     <link rel="manifest" href="manifest.json">
 
     <style>
-        /* Все стили остаются без изменений, удалены только стили для истории */
         * {
             margin: 0;
             padding: 0;
@@ -868,7 +867,8 @@
         .card-btn.copy:hover {
             background-color: #0b7dda;
         }
- .card-btn.delete {
+
+        .card-btn.delete {
             background-color: #f44336;
             color: white;
         }
@@ -876,7 +876,6 @@
         .card-btn.delete:hover {
             background-color: #d32f2f;
         }
-
 
         .empty-history {
             text-align: center;
@@ -1573,8 +1572,9 @@
     <script>
         // Глобальные переменные для хранения данных
         let selectedColors = new Map();
-        let currentCalculationId = null; // ID текущего расчета (null для нового)
-        let calculationsHistory = []; // Массив для хранения истории расчетов
+        let currentCalculationId = null;
+        let calculationsHistory = [];
+        let salaryDataCache = new Map(); // Кэш для данных ЗП по ID расчета
 
         // Основная функция инициализации
         document.addEventListener('DOMContentLoaded', async function() {
@@ -1604,69 +1604,68 @@
             localStorage.setItem('calculationsHistory', JSON.stringify(calculationsHistory));
         }
 
-       // Функция отображения истории расчетов
-function displayCalculationsHistory(searchQuery = '') {
-    const calculationsGrid = document.getElementById('calculations-grid');
-    const emptyHistory = document.getElementById('empty-history');
-    
-    calculationsGrid.innerHTML = '';
-    
-    let filteredCalculations = calculationsHistory;
-    
-    // Фильтрация по поисковому запросу
-    if (searchQuery && searchQuery.trim() !== '') {
-        filteredCalculations = filterCalculations(calculationsHistory, searchQuery);
-    }
-    
-    if (filteredCalculations.length === 0) {
-        emptyHistory.style.display = 'block';
-        calculationsGrid.style.display = 'none';
-        
-        if (searchQuery && searchQuery.trim() !== '' && calculationsHistory.length > 0) {
-            emptyHistory.innerHTML = `
-                <h3>Ничего не найдено</h3>
-                <p>По запросу "${searchQuery}" расчеты не найдены.</p>
-                <button class="nav-btn" id="clear-search" style="margin-top: 20px;">Очистить поиск</button>
-            `;
+        // Функция отображения истории расчетов
+        function displayCalculationsHistory(searchQuery = '') {
+            const calculationsGrid = document.getElementById('calculations-grid');
+            const emptyHistory = document.getElementById('empty-history');
             
-            document.getElementById('clear-search').addEventListener('click', function() {
-                document.getElementById('history-search-input').value = '';
-                displayCalculationsHistory();
-            });
-        } else if (calculationsHistory.length === 0) {
-            emptyHistory.innerHTML = `
-                <h3>История расчетов пуста</h3>
-                <p>Выполните и сохраните расчет, чтобы он появился здесь.</p>
-                <button class="nav-btn" id="start-new-calculation" style="margin-top: 20px;">Начать новый расчет</button>
-            `;
+            calculationsGrid.innerHTML = '';
             
-            document.getElementById('start-new-calculation').addEventListener('click', function() {
-                resetAllData();
-                showSection('description');
+            let filteredCalculations = calculationsHistory;
+            
+            // Фильтрация по поисковому запросу
+            if (searchQuery && searchQuery.trim() !== '') {
+                filteredCalculations = filterCalculations(calculationsHistory, searchQuery);
+            }
+            
+            if (filteredCalculations.length === 0) {
+                emptyHistory.style.display = 'block';
+                calculationsGrid.style.display = 'none';
                 
-                // Обновление активной вкладки
-                const navTabs = document.querySelectorAll('.nav-tab');
-                navTabs.forEach(tab => {
-                    tab.classList.remove('active');
-                    if (tab.getAttribute('data-section') === 'description') {
-                        tab.classList.add('active');
-                    }
+                if (searchQuery && searchQuery.trim() !== '' && calculationsHistory.length > 0) {
+                    emptyHistory.innerHTML = `
+                        <h3>Ничего не найдено</h3>
+                        <p>По запросу "${searchQuery}" расчеты не найдены.</p>
+                        <button class="nav-btn" id="clear-search" style="margin-top: 20px;">Очистить поиск</button>
+                    `;
+                    
+                    document.getElementById('clear-search').addEventListener('click', function() {
+                        document.getElementById('history-search-input').value = '';
+                        displayCalculationsHistory();
+                    });
+                } else if (calculationsHistory.length === 0) {
+                    emptyHistory.innerHTML = `
+                        <h3>История расчетов пуста</h3>
+                        <p>Выполните и сохраните расчет, чтобы он появился здесь.</p>
+                        <button class="nav-btn" id="start-new-calculation" style="margin-top: 20px;">Начать новый расчет</button>
+                    `;
+                    
+                    document.getElementById('start-new-calculation').addEventListener('click', function() {
+                        resetAllData();
+                        showSection('description');
+                        
+                        const navTabs = document.querySelectorAll('.nav-tab');
+                        navTabs.forEach(tab => {
+                            tab.classList.remove('active');
+                            if (tab.getAttribute('data-section') === 'description') {
+                                tab.classList.add('active');
+                            }
+                        });
+                    });
+                }
+            } else {
+                emptyHistory.style.display = 'none';
+                calculationsGrid.style.display = 'grid';
+                
+                // Сортируем по дате изменения (последние первыми)
+                filteredCalculations.sort((a, b) => new Date(b.lastModified) - new Date(a.lastModified));
+                
+                filteredCalculations.forEach((calc, index) => {
+                    const card = createCalculationCard(calc, index);
+                    calculationsGrid.appendChild(card);
                 });
-            });
+            }
         }
-    } else {
-        emptyHistory.style.display = 'none';
-        calculationsGrid.style.display = 'grid';
-        
-        // Сортируем по дате изменения (последние первыми)
-        filteredCalculations.sort((a, b) => new Date(b.lastModified) - new Date(a.lastModified));
-        
-        filteredCalculations.forEach((calc, index) => {
-            const card = createCalculationCard(calc, index);
-            calculationsGrid.appendChild(card);
-        });
-    }
-}
 
         // Функция создания карточки расчета
         function createCalculationCard(calc, index) {
@@ -1712,10 +1711,11 @@ function displayCalculationsHistory(searchQuery = '') {
                 </div>
             `;
             
-                        // Обработчики событий для карточки
+            // Обработчики событий для карточки
             const image = card.querySelector('.card-image');
             const editBtn = card.querySelector('.card-btn.edit');
             const copyBtn = card.querySelector('.card-btn.copy');
+            const deleteBtn = card.querySelector('.card-btn.delete');
             
             // Клик на картинку или заголовок загружает расчет
             image.addEventListener('click', function() {
@@ -1736,10 +1736,51 @@ function displayCalculationsHistory(searchQuery = '') {
                 createCalculationCopy(calc);
             });
             
+            // Кнопка удалить
+            deleteBtn.addEventListener('click', function(e) {
+                e.stopPropagation();
+                deleteCalculation(calc.id, index);
+            });
+            
             return card;
         }
 
-              // Функция создания копии расчета
+        // Функция фильтрации расчетов для поиска
+        function filterCalculations(calculations, searchQuery) {
+            if (!searchQuery || searchQuery.trim() === '') {
+                return calculations;
+            }
+            
+            const searchTerm = searchQuery.trim().toLowerCase();
+            
+            return calculations.filter(calc => {
+                const productName = (calc.descriptionData?.productName || '').toLowerCase();
+                const clientFio = (calc.clientData?.fio || '').toLowerCase();
+                
+                // Сначала пробуем простой поиск по подстроке
+                if (productName.includes(searchTerm) || clientFio.includes(searchTerm)) {
+                    return true;
+                }
+                
+                // Если есть символ %, используем более сложную логику
+                if (searchTerm.includes('%')) {
+                    // Заменяем % на .* для регулярного выражения
+                    const regexPattern = '^' + searchTerm.replace(/%/g, '.*') + '$';
+                    try {
+                        const regex = new RegExp(regexPattern, 'i');
+                        return regex.test(productName) || regex.test(clientFio);
+                    } catch (e) {
+                        // В случае ошибки в регулярном выражении, используем простой поиск
+                        return productName.includes(searchTerm.replace(/%/g, '')) || 
+                               clientFio.includes(searchTerm.replace(/%/g, ''));
+                    }
+                }
+                
+                return false;
+            });
+        }
+
+        // Функция создания копии расчета
         function createCalculationCopy(originalCalc) {
             // Полностью очищаем форму
             resetAllDataCompletely();
@@ -1779,7 +1820,37 @@ function displayCalculationsHistory(searchQuery = '') {
             }, 50);
         }
 
-                // Функция загрузки расчета по ID
+        // Функция удаления расчета
+        function deleteCalculation(calculationId, index) {
+            if (!confirm('Вы уверены, что хотите удалить этот расчет? Это действие нельзя отменить.')) {
+                return;
+            }
+            
+            // Удаляем расчет из истории
+            const calculationIndex = calculationsHistory.findIndex(c => c.id === calculationId);
+            if (calculationIndex !== -1) {
+                calculationsHistory.splice(calculationIndex, 1);
+                
+                // Удаляем из кэша ЗП
+                salaryDataCache.delete(calculationId);
+                
+                // Сохраняем обновленную историю
+                saveCalculationsHistory();
+                
+                // Обновляем отображение истории
+                displayCalculationsHistory();
+                
+                // Если удаленный расчет был текущим, сбрасываем данные
+                if (currentCalculationId === calculationId) {
+                    resetAllDataCompletely();
+                    currentCalculationId = null;
+                }
+                
+                alert('Расчет успешно удален.');
+            }
+        }
+
+        // Функция загрузки расчета по ID
         function loadCalculation(calculationId) {
             const calculation = calculationsHistory.find(calc => calc.id === calculationId);
             if (calculation) {
@@ -1819,9 +1890,20 @@ function displayCalculationsHistory(searchQuery = '') {
                 loadAmortizationData(calculation.amortizationData);
             }
             
+            // Сохраняем данные ЗП в кэш перед обновлением
             if (calculation.salaryData) {
-                loadSalaryData(calculation.salaryData);
+                salaryDataCache.set(currentCalculationId, calculation.salaryData);
             }
+            
+            // Загружаем ЗП после загрузки временных затрат
+            setTimeout(() => {
+                if (calculation.salaryData) {
+                    loadSalaryData(calculation.salaryData);
+                } else {
+                    // Если нет сохраненных данных ЗП, создаем из временных затрат
+                    createSalaryFromTimeTasks();
+                }
+            }, 150);
             
             if (calculation.packagingData) {
                 loadPackagingData(calculation.packagingData);
@@ -1839,97 +1921,84 @@ function displayCalculationsHistory(searchQuery = '') {
             updateCurrencyInAllSections();
             
             // Обновляем итоговый расчет
-            setTimeout(updateFinalCalculation, 100);
+            setTimeout(updateFinalCalculation, 200);
         }
 
-       // Функция получения всех данных из формы
-function getAllData() {
-    const totalPriceElement = document.getElementById('result-total');
-    const totalPrice = totalPriceElement.textContent.split(' ')[0];
-    
-    const clientData = getClientData();
-    console.log('В функции getAllData - ФИО клиента:', clientData.fio);
-    
-    const descriptionData = getDescriptionData();
-    console.log('В функции getAllData - название изделия:', descriptionData.productName);
-    
-    return {
-        descriptionData: descriptionData,
-        clientData: clientData,
-        materialsData: getMaterialsData(),
-        timeData: getTimeData(),
-        amortizationData: getAmortizationData(),
-        salaryData: getSalaryData(),
-        packagingData: getPackagingData(),
-        overheadData: getOverheadData(),
-        priceData: {
-            ...getPriceData(),
-            total: totalPrice
+        // Функция получения всех данных из формы
+        function getAllData() {
+            const totalPriceElement = document.getElementById('result-total');
+            const totalPrice = totalPriceElement.textContent.split(' ')[0];
+            
+            return {
+                descriptionData: getDescriptionData(),
+                clientData: getClientData(),
+                materialsData: getMaterialsData(),
+                timeData: getTimeData(),
+                amortizationData: getAmortizationData(),
+                salaryData: getSalaryData(),
+                packagingData: getPackagingData(),
+                overheadData: getOverheadData(),
+                priceData: {
+                    ...getPriceData(),
+                    total: totalPrice
+                }
+            };
         }
-    };
-}
 
         // Функция сохранения расчета
-function saveCalculation() {
-    const productName = document.getElementById('product-name').value.trim();
-    
-    // Проверяем, есть ли название изделия
-    if (!productName) {
-        alert('Пожалуйста, введите название изделия перед сохранением.');
-        showSection('description');
-        document.getElementById('product-name').focus();
-        return false;
-    }
-    
-    // Получаем все данные из формы
-    const calculationData = getAllData();
-    
-    // Отладочная информация
-    console.log('=== СОХРАНЕНИЕ РАСЧЕТА ===');
-    console.log('Название изделия:', productName);
-    console.log('ФИО клиента из формы:', document.getElementById('client-fio').value);
-    console.log('Данные клиента из getClientData:', calculationData.clientData?.fio);
-    console.log('Все данные расчета:', calculationData);
-    
-    // Подготавливаем объект расчета
-    const calculation = {
-        id: currentCalculationId || Date.now().toString(),
-        ...calculationData,
-        createdAt: currentCalculationId 
-            ? calculationsHistory.find(c => c.id === currentCalculationId)?.createdAt || new Date().toISOString()
-            : new Date().toISOString(),
-        lastModified: new Date().toISOString()
-    };
-    
-    // Сохраняем или обновляем расчет в истории
-    if (currentCalculationId) {
-        // Обновляем существующий расчет
-        const index = calculationsHistory.findIndex(c => c.id === currentCalculationId);
-        if (index !== -1) {
-            calculationsHistory[index] = calculation;
-            console.log('Обновлен существующий расчет, индекс:', index);
-        } else {
-            calculationsHistory.push(calculation);
-            console.log('Добавлен новый расчет (ID не найден в истории)');
+        function saveCalculation() {
+            const productName = document.getElementById('product-name').value.trim();
+            
+            // Проверяем, есть ли название изделия
+            if (!productName) {
+                alert('Пожалуйста, введите название изделия перед сохранением.');
+                showSection('description');
+                document.getElementById('product-name').focus();
+                return false;
+            }
+            
+            // Получаем все данные из формы
+            const calculationData = getAllData();
+            
+            // Сохраняем данные ЗП в кэш
+            salaryDataCache.set(currentCalculationId, calculationData.salaryData);
+            
+            // Подготавливаем объект расчета
+            const calculation = {
+                id: currentCalculationId || Date.now().toString(),
+                ...calculationData,
+                createdAt: currentCalculationId 
+                    ? calculationsHistory.find(c => c.id === currentCalculationId)?.createdAt || new Date().toISOString()
+                    : new Date().toISOString(),
+                lastModified: new Date().toISOString()
+            };
+            
+            // Сохраняем или обновляем расчет в истории
+            if (currentCalculationId) {
+                // Обновляем существующий расчет
+                const index = calculationsHistory.findIndex(c => c.id === currentCalculationId);
+                if (index !== -1) {
+                    calculationsHistory[index] = calculation;
+                } else {
+                    calculationsHistory.push(calculation);
+                }
+            } else {
+                // Добавляем новый расчет
+                calculationsHistory.push(calculation);
+                currentCalculationId = calculation.id;
+            }
+            
+            // Сохраняем историю в localStorage
+            saveCalculationsHistory();
+            
+            // Обновляем отображение истории
+            displayCalculationsHistory();
+            
+            // Показываем сообщение об успешном сохранении
+            alert(`Расчет "${productName}" успешно сохранен!`);
+            
+            return true;
         }
-    } else {
-        // Добавляем новый расчет
-        calculationsHistory.push(calculation);
-        currentCalculationId = calculation.id;
-        console.log('Добавлен новый расчет с ID:', calculation.id);
-    }
-    
-    // Сохраняем историю в localStorage
-    saveCalculationsHistory();
-    
-    // Обновляем отображение истории
-    displayCalculationsHistory();
-    
-    // Показываем сообщение об успешном сохранении
-    alert(`Расчет "${productName}" успешно сохранен!`);
-    
-    return true;
-}
 
         // Функция инициализации всех разделов
         async function initializeAllSections() {
@@ -2028,80 +2097,20 @@ function saveCalculation() {
                 }
             });
         }
-// Функция фильтрации расчетов для поиска
-function filterCalculations(calculations, searchQuery) {
-    if (!searchQuery || searchQuery.trim() === '') {
-        return calculations;
-    }
-    
-    const searchTerm = searchQuery.trim().toLowerCase();
-    console.log('Searching for:', searchTerm);
-    
-    return calculations.filter(calc => {
-        const productName = (calc.descriptionData?.productName || '').toLowerCase();
-        const clientFio = (calc.descriptionData?.fio || '').toLowerCase();
-        const clientDataFio = (calc.clientData?.fio || '').toLowerCase();
-        
-        console.log('Checking calculation:', {
-            productName,
-            clientFio,
-            clientDataFio,
-            calculation: calc
-        });
-        
-        // Сначала пробуем простой поиск по подстроке
-        if (productName.includes(searchTerm) || 
-            clientFio.includes(searchTerm) || 
-            clientDataFio.includes(searchTerm)) {
-            return true;
-        }
-        
-        // Если есть символ %, используем более сложную логику
-        if (searchTerm.includes('%')) {
-            // Заменяем % на .* для регулярного выражения
-            const regexPattern = '^' + searchTerm.replace(/%/g, '.*') + '$';
-            try {
-                const regex = new RegExp(regexPattern, 'i');
-                return regex.test(productName) || regex.test(clientFio) || regex.test(clientDataFio);
-            } catch (e) {
-                console.error('Error in regex:', e);
-                // В случае ошибки в регулярном выражении, используем простой поиск
-                return productName.includes(searchTerm.replace(/%/g, '')) || 
-                       clientFio.includes(searchTerm.replace(/%/g, '')) || 
-                       clientDataFio.includes(searchTerm.replace(/%/g, ''));
-            }
-        }
-        
-        return false;
-    });
-}
 
         // Функция инициализации раздела истории
         function initHistory() {
             // Поиск в истории
-const searchInput = document.getElementById('history-search-input');
-searchInput.addEventListener('input', function() {
-    console.log('=== ПОИСК ===');
-    console.log('Поисковый запрос:', this.value);
-    console.log('Всего расчетов в истории:', calculationsHistory.length);
-    
-    // Выведем все названия для отладки
-    calculationsHistory.forEach((calc, index) => {
-        console.log(`Расчет ${index}:`, {
-            название: calc.descriptionData?.productName || 'Без названия',
-            клиент: calc.clientData?.fio || 'Без клиента',
-            данные: calc
-        });
-    });
-    
-    displayCalculationsHistory(this.value);
-});
+            const searchInput = document.getElementById('history-search-input');
+            searchInput.addEventListener('input', function() {
+                displayCalculationsHistory(this.value);
+            });
+            
             // Кнопка нового расчета из раздела истории
             document.getElementById('new-calculation-from-history').addEventListener('click', function() {
                 resetAllData();
                 showSection('description');
                 
-                // Обновление активной вкладки
                 const navTabs = document.querySelectorAll('.nav-tab');
                 navTabs.forEach(tab => {
                     tab.classList.remove('active');
@@ -2116,7 +2125,6 @@ searchInput.addEventListener('input', function() {
                 resetAllData();
                 showSection('description');
                 
-                // Обновление активной вкладки
                 const navTabs = document.querySelectorAll('.nav-tab');
                 navTabs.forEach(tab => {
                     tab.classList.remove('active');
@@ -2128,23 +2136,17 @@ searchInput.addEventListener('input', function() {
             
             // Кнопка сохранения расчета в разделе цены
             document.getElementById('save-calculation').addEventListener('click', function() {
-                if (saveCalculation()) {
-                    // После сохранения остаемся в том же разделе
-                    // Можно также перейти в историю, если нужно:
-                    // showSection('history');
-                }
+                saveCalculation();
             });
         }
 
-               // Функция сброса всех данных
+        // Функция сброса всех данных
         function resetAllData() {
             resetAllDataCompletely();
         }
 
         // Функция показа секции
         function showSection(sectionId) {
-            console.log('Showing section:', sectionId);
-            
             // Скрыть все секции
             const sections = document.querySelectorAll('.section');
             sections.forEach(section => {
@@ -2155,9 +2157,6 @@ searchInput.addEventListener('input', function() {
             const targetSection = document.getElementById(sectionId);
             if (targetSection) {
                 targetSection.classList.add('active');
-            } else {
-                console.error('Section not found:', sectionId);
-                return;
             }
             
             // Обновить активное состояние вкладок навигации
@@ -2176,9 +2175,17 @@ searchInput.addEventListener('input', function() {
             
             if (sectionId === 'salary') {
                 setTimeout(() => {
-                    if (window.updateSalaryFromTime) {
-                        window.updateSalaryFromTime();
+                    // Если есть сохраненные данные ЗП для текущего расчета, загружаем их
+                    if (currentCalculationId && salaryDataCache.has(currentCalculationId)) {
+                        // Данные уже загружены при загрузке расчета
+                    } else if (!document.getElementById('salary-tasks-container').hasChildNodes()) {
+                        // Если контейнер пуст, создаем задачи из временных затрат
+                        createSalaryFromTimeTasks();
                     }
+                    
+                    // Обновляем валюту и итоговую сумму
+                    updateSalaryCurrency();
+                    updateTotalSalary();
                 }, 100);
             }
             
@@ -2194,7 +2201,7 @@ searchInput.addEventListener('input', function() {
                 displayCalculationsHistory();
             }
         }
-        // Функция полного сброса данных (ДОБАВЬТЕ ЭТУ ФУНКЦИЮ ЗДЕСЬ)
+
         function resetAllDataCompletely() {
             currentCalculationId = null;
             
@@ -2209,7 +2216,7 @@ searchInput.addEventListener('input', function() {
             }, 50);
         }
 
-        // Функция очистки всех полей формы (ДОБАВЬТЕ ЭТУ ФУНКЦИЮ ЗДЕСЬ)
+        // Функция очистки всех полей формы
         function clearAllFormFields() {
             // Получаем все input, textarea, select элементы
             const allInputs = document.querySelectorAll('input, textarea, select');
@@ -2259,7 +2266,7 @@ searchInput.addEventListener('input', function() {
             selectedColors.clear();
         }
 
-        // Функция инициализации разделов с значениями по умолчанию (ДОБАВЬТЕ ЭТУ ФУНКЦИЮ ЗДЕСЬ)
+        // Функция инициализации разделов с значениями по умолчанию
         function initAllSectionsWithDefaults() {
             // Добавляем по одному пустому элементу в динамические разделы
             addMaterialItem();
@@ -2268,6 +2275,9 @@ searchInput.addEventListener('input', function() {
             
             // Инициализируем задачи по умолчанию для времени
             initTimeTasks();
+            
+            // Создаем задачи ЗП из временных затрат
+            setTimeout(createSalaryFromTimeTasks, 200);
             
             // Устанавливаем значения по умолчанию для накладных расходов
             document.getElementById('electricity-tariff').value = '0.2';
@@ -2283,9 +2293,6 @@ searchInput.addEventListener('input', function() {
             document.getElementById('markup-percent').value = '10';
             document.getElementById('tax-percent').value = '10';
         }
-
-        // Остальные функции остаются без изменений (getDescriptionData, loadDescriptionData, initClient, etc.)
-        // ... [Все остальные функции из предыдущего кода остаются без изменений]
 
         // Инициализация раздела описания
         function initDescription() {
@@ -2646,28 +2653,25 @@ searchInput.addEventListener('input', function() {
             });
         }
 
-       // Получение данных раздела информации о клиенте
-function getClientData() {
-    const fioValue = document.getElementById('client-fio').value;
-    console.log('getClientData - ФИО из поля:', fioValue);
-    
-    const paymentMethod = document.getElementById('payment-method').value;
-    let paymentValue = paymentMethod;
-    if (paymentMethod === 'other') {
-        paymentValue = document.getElementById('custom-payment').value || 'Другой способ';
-    }
-    
-    return {
-        fio: fioValue,
-        phone: document.getElementById('client-phone').value,
-        address: document.getElementById('client-address').value,
-        email: document.getElementById('client-email').value,
-        social: document.getElementById('client-social').value,
-        paymentMethod: paymentValue,
-        deadline: document.getElementById('desired-deadline').value,
-        notes: document.getElementById('client-notes').value
-    };
-}
+        // Получение данных раздела информации о клиенте
+        function getClientData() {
+            const paymentMethod = document.getElementById('payment-method').value;
+            let paymentValue = paymentMethod;
+            if (paymentMethod === 'other') {
+                paymentValue = document.getElementById('custom-payment').value || 'Другой способ';
+            }
+            
+            return {
+                fio: document.getElementById('client-fio').value,
+                phone: document.getElementById('client-phone').value,
+                address: document.getElementById('client-address').value,
+                email: document.getElementById('client-email').value,
+                social: document.getElementById('client-social').value,
+                paymentMethod: paymentValue,
+                deadline: document.getElementById('desired-deadline').value,
+                notes: document.getElementById('client-notes').value
+            };
+        }
 
         // Загрузка данных раздела информации о клиенте
         function loadClientData(data) {
@@ -2698,7 +2702,6 @@ function getClientData() {
 
         // Инициализация раздела материалов
         function initMaterials() {
-            const materialsContainer = document.getElementById('materials-container');
             const addMaterialBtn = document.getElementById('add-material');
             
             // Добавление нового материала
@@ -2817,7 +2820,6 @@ function getClientData() {
 
         // Инициализация раздела временных затрат
         function initTime() {
-            const timeTasksContainer = document.getElementById('time-tasks-container');
             const addTimeTaskBtn = document.getElementById('add-time-task');
 
             // Добавление новой задачи
@@ -2942,10 +2944,8 @@ function getClientData() {
             timeInput.className = 'time-input';
             timeInput.addEventListener('input', function() {
                 updateTotalTime();
-                // Обновляем зарплату при изменении времени
-                if (window.updateSalaryFromTime) {
-                    setTimeout(window.updateSalaryFromTime, 100);
-                }
+                // Обновляем ЗП при изменении времени
+                updateSalaryFromTimeChanges();
                 // Обновляем итоговый расчет
                 setTimeout(updateFinalCalculation, 100);
                 // Обновляем опции времени использования в оборудовании
@@ -2966,10 +2966,8 @@ function getClientData() {
                 if (timeTasksContainer.contains(taskElement)) {
                     timeTasksContainer.removeChild(taskElement);
                     updateTotalTime();
-                    // Обновляем зарплату при удалении задачи
-                    if (window.updateSalaryFromTime) {
-                        setTimeout(window.updateSalaryFromTime, 100);
-                    }
+                    // Обновляем ЗП при удалении задачи
+                    updateSalaryFromTimeChanges();
                     // Обновляем итоговый расчет
                     setTimeout(updateFinalCalculation, 100);
                     // Обновляем опции времени использования в оборудовании
@@ -3086,7 +3084,6 @@ function getClientData() {
 
         // Инициализация раздела амортизации
         function initAmortization() {
-            const equipmentContainer = document.getElementById('equipment-container');
             const addEquipmentBtn = document.getElementById('add-equipment');
             
             // Добавление нового оборудования
@@ -3364,26 +3361,26 @@ function getClientData() {
 
         // Инициализация раздела ЗП
         function initSalary() {
-            // Функция обновления зарплаты из временных затрат
-            window.updateSalaryFromTime = function() {
-                const salaryContainer = document.getElementById('salary-tasks-container');
-                const totalSalaryElement = document.getElementById('total-salary');
-                const salaryCurrencyElement = document.getElementById('salary-currency');
-                
+            // Функция для обновления ЗП при изменениях во временных затратах
+            window.updateSalaryFromTimeChanges = updateSalaryFromTimeChanges;
+            
+            // Инициализируем ЗП из временных затрат
+            setTimeout(createSalaryFromTimeTasks, 300);
+        }
+
+        // Функция создания ЗП из временных затрат
+        function createSalaryFromTimeTasks() {
+            const salaryContainer = document.getElementById('salary-tasks-container');
+            
+            // Очищаем контейнер только если он пуст
+            if (salaryContainer.children.length === 0) {
                 salaryContainer.innerHTML = '';
-                let totalSalary = 0;
                 
-                // Безопасное получение валюты
-                let currencySymbol = 'BYN';
-                try {
-                    const currency = document.getElementById('currency').value;
-                    if (currency === 'custom') {
-                        currencySymbol = document.getElementById('custom-currency').value || 'BYN';
-                    } else {
-                        currencySymbol = currency;
-                    }
-                } catch (e) {
-                    console.log('Ошибка при получении валюты:', e);
+                // Получаем валюту
+                const currency = document.getElementById('currency').value;
+                let currencySymbol = currency;
+                if (currency === 'custom') {
+                    currencySymbol = document.getElementById('custom-currency').value || 'BYN';
                 }
                 
                 const timeTasks = document.querySelectorAll('.time-task');
@@ -3391,30 +3388,27 @@ function getClientData() {
                     const taskName = task.querySelector('.time-task-name').value;
                     const taskTime = parseFloat(task.querySelector('.time-input').value) || 0;
                     
-                    if (taskName && taskTime > 0) {
+                    if (taskName) {
                         const salaryTask = document.createElement('div');
                         salaryTask.className = 'salary-task';
                         
-                        // Стандартная ставка по умолчанию
-                        const hourlyRate = 10;
-                        
+                        const hourlyRate = 10; // Стандартная ставка по умолчанию
                         const salary = (taskTime / 60) * hourlyRate;
-                        totalSalary += salary;
                         
                         salaryTask.innerHTML = `
-                            <input type="text" value="${taskName}" readonly>
-                            <input type="number" value="${taskTime}" readonly>
+                            <input type="text" value="${taskName}" readonly class="salary-task-name">
+                            <input type="number" value="${taskTime}" min="0" step="0.1" class="salary-time" readonly>
                             <input type="number" value="${hourlyRate}" class="hourly-rate" min="0" step="0.01" placeholder="Ставка в ${currencySymbol}/час">
-                            <span>${salary.toFixed(2)} ${currencySymbol}</span>
+                            <span class="salary-amount">${salary.toFixed(2)} ${currencySymbol}</span>
                         `;
                         
                         // Обработчик изменения ставки
                         const rateInput = salaryTask.querySelector('.hourly-rate');
                         rateInput.addEventListener('input', function() {
                             const newRate = parseFloat(this.value) || 0;
-                            const taskTime = parseFloat(salaryTask.querySelector('input[type="number"]').value) || 0;
+                            const taskTime = parseFloat(salaryTask.querySelector('.salary-time').value) || 0;
                             const newSalary = (taskTime / 60) * newRate;
-                            salaryTask.querySelector('span').textContent = `${newSalary.toFixed(2)} ${currencySymbol}`;
+                            salaryTask.querySelector('.salary-amount').textContent = `${newSalary.toFixed(2)} ${currencySymbol}`;
                             updateTotalSalary();
                             setTimeout(updateFinalCalculation, 100);
                         });
@@ -3423,115 +3417,209 @@ function getClientData() {
                     }
                 });
                 
-                totalSalaryElement.textContent = totalSalary.toFixed(2);
-                salaryCurrencyElement.textContent = currencySymbol;
-                setTimeout(updateFinalCalculation, 100);
-updateTotalSalary();
-                setTimeout(updateFinalCalculation, 100);
-            }
-            
-           
-            
-            // Инициализация при загрузке страницы
-            window.updateSalaryFromTime();
-        }
- // Функция обновления общей зарплаты
-            function updateTotalSalary() {
-                const totalSalaryElement = document.getElementById('total-salary');
-                let total = 0;
-                const salaryTasks = document.querySelectorAll('.salary-task');
-                
-                salaryTasks.forEach(task => {
-                    const salaryText = task.querySelector('span').textContent;
-                    const salary = parseFloat(salaryText) || 0;
-                    total += salary;
-                });
-                
-                totalSalaryElement.textContent = total.toFixed(2);
-            }
-        // Функция удаления расчета
-        function deleteCalculation(calculationId, index) {
-            if (!confirm('Вы уверены, что хотите удалить этот расчет? Это действие нельзя отменить.')) {
-                return;
-            }
-            
-            // Удаляем расчет из истории
-            const calculationIndex = calculationsHistory.findIndex(c => c.id === calculationId);
-            if (calculationIndex !== -1) {
-                calculationsHistory.splice(calculationIndex, 1);
-                
-                // Сохраняем обновленную историю
-                saveCalculationsHistory();
-                
-                // Обновляем отображение истории
-                displayCalculationsHistory();
-                
-                // Если удаленный расчет был текущим, сбрасываем данные
-                if (currentCalculationId === calculationId) {
-                    resetAllDataCompletely();
-                    currentCalculationId = null;
-                }
-                
-                alert('Расчет успешно удален.');
+                // Обновляем итоговую сумму
+                updateTotalSalary();
+                document.getElementById('salary-currency').textContent = currencySymbol;
             }
         }
 
-        // Получение данных раздела ЗП
-        function getSalaryData() {
+        // Функция обновления ЗП при изменениях во временных затратах
+        function updateSalaryFromTimeChanges() {
+            const timeTasks = document.querySelectorAll('.time-task');
             const salaryTasks = document.querySelectorAll('.salary-task');
-            return Array.from(salaryTasks).map(task => {
-                const inputs = task.querySelectorAll('input');
-                const salary = task.querySelector('span').textContent;
-                return {
-                    name: inputs[0].value,
-                    time: inputs[1].value,
-                    rate: inputs[2].value,
-                    salary: parseFloat(salary) || 0
-                };
+            
+            // Создаем карту имен задач для быстрого поиска
+            const timeTaskMap = new Map();
+            timeTasks.forEach(task => {
+                const taskName = task.querySelector('.time-task-name').value;
+                const taskTime = parseFloat(task.querySelector('.time-input').value) || 0;
+                if (taskName) {
+                    timeTaskMap.set(taskName, taskTime);
+                }
             });
-        }
-
-                // Загрузка данных раздела ЗП
-        function loadSalaryData(data) {
-            if (!data) return;
             
-            const salaryContainer = document.getElementById('salary-tasks-container');
-            salaryContainer.innerHTML = '';
-            
-            if (data && data.length > 0) {
-                let totalSalary = 0;
-                
-                data.forEach(task => {
-                    const salaryTask = document.createElement('div');
-                    salaryTask.className = 'salary-task';
+            // Обновляем существующие задачи
+            salaryTasks.forEach(salaryTask => {
+                const taskName = salaryTask.querySelector('.salary-task-name').value;
+                if (timeTaskMap.has(taskName)) {
+                    const newTime = timeTaskMap.get(taskName);
+                    salaryTask.querySelector('.salary-time').value = newTime;
                     
-                    // Получаем валюту из раздела описания
+                    // Пересчитываем зарплату
+                    const rate = parseFloat(salaryTask.querySelector('.hourly-rate').value) || 10;
+                    const newSalary = (newTime / 60) * rate;
+                    
+                    // Получаем валюту
                     const currency = document.getElementById('currency').value;
                     let currencySymbol = currency;
                     if (currency === 'custom') {
                         currencySymbol = document.getElementById('custom-currency').value || 'BYN';
                     }
                     
-                    // Используем сохраненную зарплату напрямую, а не пересчитываем
+                    salaryTask.querySelector('.salary-amount').textContent = `${newSalary.toFixed(2)} ${currencySymbol}`;
+                    
+                    // Удаляем из карты, чтобы потом добавить только новые
+                    timeTaskMap.delete(taskName);
+                }
+            });
+            
+            // Добавляем новые задачи
+            timeTaskMap.forEach((taskTime, taskName) => {
+                addSalaryTask(taskName, taskTime);
+            });
+            
+            // Обновляем итоговую сумму
+            updateTotalSalary();
+        }
+
+        // Функция добавления задачи в ЗП
+        function addSalaryTask(taskName, taskTime) {
+            const salaryContainer = document.getElementById('salary-tasks-container');
+            
+            // Проверяем, не существует ли уже задача с таким именем
+            const existingTasks = salaryContainer.querySelectorAll('.salary-task');
+            for (const task of existingTasks) {
+                if (task.querySelector('.salary-task-name').value === taskName) {
+                    return; // Задача уже существует
+                }
+            }
+            
+            // Получаем валюту
+            const currency = document.getElementById('currency').value;
+            let currencySymbol = currency;
+            if (currency === 'custom') {
+                currencySymbol = document.getElementById('custom-currency').value || 'BYN';
+            }
+            
+            const salaryTask = document.createElement('div');
+            salaryTask.className = 'salary-task';
+            
+            const hourlyRate = 10; // Стандартная ставка по умолчанию
+            const salary = (taskTime / 60) * hourlyRate;
+            
+            salaryTask.innerHTML = `
+                <input type="text" value="${taskName}" readonly class="salary-task-name">
+                <input type="number" value="${taskTime}" min="0" step="0.1" class="salary-time" readonly>
+                <input type="number" value="${hourlyRate}" class="hourly-rate" min="0" step="0.01" placeholder="Ставка в ${currencySymbol}/час">
+                <span class="salary-amount">${salary.toFixed(2)} ${currencySymbol}</span>
+            `;
+            
+            // Обработчик изменения ставки
+            const rateInput = salaryTask.querySelector('.hourly-rate');
+            rateInput.addEventListener('input', function() {
+                const newRate = parseFloat(this.value) || 0;
+                const taskTime = parseFloat(salaryTask.querySelector('.salary-time').value) || 0;
+                const newSalary = (taskTime / 60) * newRate;
+                salaryTask.querySelector('.salary-amount').textContent = `${newSalary.toFixed(2)} ${currencySymbol}`;
+                updateTotalSalary();
+                setTimeout(updateFinalCalculation, 100);
+            });
+            
+            salaryContainer.appendChild(salaryTask);
+        }
+
+        // Функция обновления общей зарплаты
+        function updateTotalSalary() {
+            const totalSalaryElement = document.getElementById('total-salary');
+            let total = 0;
+            const salaryTasks = document.querySelectorAll('.salary-task');
+            
+            salaryTasks.forEach(task => {
+                const salaryText = task.querySelector('.salary-amount').textContent;
+                const salary = parseFloat(salaryText) || 0;
+                total += salary;
+            });
+            
+            totalSalaryElement.textContent = total.toFixed(2);
+        }
+
+        // Функция обновления валюты в разделе ЗП
+        function updateSalaryCurrency() {
+            const currency = document.getElementById('currency').value;
+            let currencySymbol = currency;
+            if (currency === 'custom') {
+                currencySymbol = document.getElementById('custom-currency').value || 'BYN';
+            }
+            
+            const salaryCurrencyElement = document.getElementById('salary-currency');
+            salaryCurrencyElement.textContent = currencySymbol;
+            
+            // Обновляем placeholder в полях ставки
+            const rateInputs = document.querySelectorAll('.hourly-rate');
+            rateInputs.forEach(input => {
+                input.placeholder = `Ставка в ${currencySymbol}/час`;
+            });
+            
+            // Обновляем отображение сумм
+            const salarySpans = document.querySelectorAll('.salary-amount');
+            salarySpans.forEach(span => {
+                const currentValue = span.textContent.split(' ')[0];
+                span.textContent = `${currentValue} ${currencySymbol}`;
+            });
+            
+            // Обновляем итоговую сумму
+            updateTotalSalary();
+        }
+
+        // Получение данных раздела ЗП
+        function getSalaryData() {
+            const salaryTasks = document.querySelectorAll('.salary-task');
+            return Array.from(salaryTasks).map(task => {
+                const name = task.querySelector('.salary-task-name').value;
+                const time = task.querySelector('.salary-time').value;
+                const rate = task.querySelector('.hourly-rate').value;
+                const salary = task.querySelector('.salary-amount').textContent;
+                
+                return {
+                    name: name,
+                    time: time,
+                    rate: rate,
+                    salary: parseFloat(salary) || 0
+                };
+            });
+        }
+
+        // Загрузка данных раздела ЗП
+        function loadSalaryData(data) {
+            if (!data) return;
+            
+            const salaryContainer = document.getElementById('salary-tasks-container');
+            
+            // Очищаем только если данные есть
+            if (data && data.length > 0) {
+                salaryContainer.innerHTML = '';
+                
+                let totalSalary = 0;
+                
+                // Получаем валюту
+                const currency = document.getElementById('currency').value;
+                let currencySymbol = currency;
+                if (currency === 'custom') {
+                    currencySymbol = document.getElementById('custom-currency').value || 'BYN';
+                }
+                
+                data.forEach(task => {
+                    const salaryTask = document.createElement('div');
+                    salaryTask.className = 'salary-task';
+                    
                     const salaryValue = parseFloat(task.salary) || 0;
                     totalSalary += salaryValue;
                     
                     salaryTask.innerHTML = `
-                        <input type="text" value="${task.name || ''}" readonly>
-                        <input type="number" value="${task.time || ''}" readonly>
+                        <input type="text" value="${task.name || ''}" readonly class="salary-task-name">
+                        <input type="number" value="${task.time || ''}" min="0" step="0.1" class="salary-time" readonly>
                         <input type="number" value="${task.rate || ''}" class="hourly-rate" min="0" step="0.01" placeholder="Ставка в ${currencySymbol}/час">
-                        <span>${salaryValue.toFixed(2)} ${currencySymbol}</span>
+                        <span class="salary-amount">${salaryValue.toFixed(2)} ${currencySymbol}</span>
                     `;
                     
                     // Обработчик изменения ставки
                     const rateInput = salaryTask.querySelector('.hourly-rate');
                     rateInput.addEventListener('input', function() {
                         const newRate = parseFloat(this.value) || 0;
-                        const taskTime = parseFloat(salaryTask.querySelector('input[type="number"]').value) || 0;
+                        const taskTime = parseFloat(salaryTask.querySelector('.salary-time').value) || 0;
                         const newSalary = (taskTime / 60) * newRate;
-                        salaryTask.querySelector('span').textContent = `${newSalary.toFixed(2)} ${currencySymbol}`;
+                        salaryTask.querySelector('.salary-amount').textContent = `${newSalary.toFixed(2)} ${currencySymbol}`;
                         updateTotalSalary();
-                        // Обновляем итоговый расчет
                         setTimeout(updateFinalCalculation, 100);
                     });
                     
@@ -3540,11 +3628,6 @@ updateTotalSalary();
                 
                 document.getElementById('total-salary').textContent = totalSalary.toFixed(2);
                 document.getElementById('salary-currency').textContent = currencySymbol;
-            } else {
-                // Если нет данных, обновляем из временных затрат
-                if (window.updateSalaryFromTime) {
-                    window.updateSalaryFromTime();
-                }
             }
         }
 

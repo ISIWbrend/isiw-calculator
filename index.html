@@ -868,6 +868,15 @@
         .card-btn.copy:hover {
             background-color: #0b7dda;
         }
+ .card-btn.delete {
+            background-color: #f44336;
+            color: white;
+        }
+
+        .card-btn.delete:hover {
+            background-color: #d32f2f;
+        }
+
 
         .empty-history {
             text-align: center;
@@ -1698,11 +1707,12 @@ function displayCalculationsHistory(searchQuery = '') {
                     <div class="card-actions">
                         <button class="card-btn edit" data-index="${index}">Редактировать</button>
                         <button class="card-btn copy" data-index="${index}">Копировать</button>
+                        <button class="card-btn delete" data-index="${index}">Удалить</button>
                     </div>
                 </div>
             `;
             
-            // Обработчики событий для карточки
+                        // Обработчики событий для карточки
             const image = card.querySelector('.card-image');
             const editBtn = card.querySelector('.card-btn.edit');
             const copyBtn = card.querySelector('.card-btn.copy');
@@ -1729,43 +1739,58 @@ function displayCalculationsHistory(searchQuery = '') {
             return card;
         }
 
-        // Функция создания копии расчета
+              // Функция создания копии расчета
         function createCalculationCopy(originalCalc) {
-            // Создаем глубокую копию данных
-            const calculationCopy = JSON.parse(JSON.stringify(originalCalc));
+            // Полностью очищаем форму
+            resetAllDataCompletely();
             
-            // Генерируем новый ID
-            calculationCopy.id = Date.now().toString();
-            
-            // Обновляем название (добавляем "копия")
-            if (calculationCopy.descriptionData) {
-                calculationCopy.descriptionData.productName = 
-                    (calculationCopy.descriptionData.productName || 'Расчет') + ' (копия)';
-            }
-            
-            // Устанавливаем новые даты
-            calculationCopy.createdAt = new Date().toISOString();
-            calculationCopy.lastModified = new Date().toISOString();
-            
-            // Устанавливаем как текущий расчет
-            currentCalculationId = calculationCopy.id;
-            
-            // Загружаем данные копии в форму
-            loadAllData(calculationCopy);
-            
-            // Переходим на раздел описания
-            showSection('description');
-            
-            // Показываем сообщение об успешном создании копии
-            alert('Создана копия расчета. Теперь вы можете отредактировать её и сохранить как новый расчет.');
+            // Даем время на очистку
+            setTimeout(() => {
+                // Создаем глубокую копию данных
+                const calculationCopy = JSON.parse(JSON.stringify(originalCalc));
+                
+                // Генерируем новый ID
+                calculationCopy.id = Date.now().toString();
+                
+                // Обновляем название (добавляем "копия")
+                if (calculationCopy.descriptionData) {
+                    calculationCopy.descriptionData.productName = 
+                        (calculationCopy.descriptionData.productName || 'Расчет') + ' (копия)';
+                }
+                
+                // Устанавливаем новые даты
+                calculationCopy.createdAt = new Date().toISOString();
+                calculationCopy.lastModified = new Date().toISOString();
+                
+                // Устанавливаем как текущий расчет
+                currentCalculationId = calculationCopy.id;
+                
+                // Даем время на очистку DOM
+                setTimeout(() => {
+                    // Загружаем данные копии в форму
+                    loadAllData(calculationCopy);
+                    
+                    // Переходим на раздел описания
+                    showSection('description');
+                    
+                    // Показываем сообщение об успешном создании копии
+                    alert('Создана копия расчета. Теперь вы можете отредактировать её и сохранить как новый расчет.');
+                }, 100);
+            }, 50);
         }
 
-        // Функция загрузки расчета по ID
+                // Функция загрузки расчета по ID
         function loadCalculation(calculationId) {
             const calculation = calculationsHistory.find(calc => calc.id === calculationId);
             if (calculation) {
-                currentCalculationId = calculationId;
-                loadAllData(calculation);
+                // Полностью очищаем форму перед загрузкой
+                resetAllDataCompletely();
+                
+                // Даем время на очистку
+                setTimeout(() => {
+                    currentCalculationId = calculationId;
+                    loadAllData(calculation);
+                }, 100);
             }
         }
 
@@ -2111,111 +2136,9 @@ searchInput.addEventListener('input', function() {
             });
         }
 
-        // Функция сброса всех данных
+               // Функция сброса всех данных
         function resetAllData() {
-            // Сбрасываем текущий ID расчета
-            currentCalculationId = null;
-            
-            // Очистка раздела описания
-            document.getElementById('product-name').value = '';
-            document.getElementById('product-description').value = '';
-            document.getElementById('product-photo').value = '';
-            document.getElementById('preview-image').src = '#';
-            document.getElementById('image-preview-container').style.display = 'none';
-            
-            // Очистка выбранных цветов
-            selectedColors.clear();
-            const selectedColorsContainer = document.getElementById('selected-colors');
-            selectedColorsContainer.innerHTML = '';
-            
-            // Сброс цветовых опций
-            const colorOptions = document.querySelectorAll('.color-option');
-            colorOptions.forEach(option => {
-                option.classList.remove('selected');
-            });
-            
-            // Сброс размеров
-            document.getElementById('ot-size').value = '';
-            document.getElementById('ot-ease').value = '';
-            document.getElementById('og-size').value = '';
-            document.getElementById('og-ease').value = '';
-            document.getElementById('ob-size').value = '';
-            document.getElementById('ob-ease').value = '';
-            
-            // Очистка пользовательских параметров
-            const customParamsContainer = document.getElementById('custom-params');
-            customParamsContainer.innerHTML = '';
-            
-            // Сброс валюты
-            document.getElementById('currency').value = 'BYN';
-            document.getElementById('custom-currency-container').style.display = 'none';
-            document.getElementById('custom-currency').value = '';
-            
-            // Очистка раздела клиента
-            document.getElementById('client-fio').value = '';
-            document.getElementById('client-phone').value = '';
-            document.getElementById('client-email').value = '';
-            document.getElementById('client-social').value = '';
-            document.getElementById('client-address').value = '';
-            document.getElementById('payment-method').value = 'cash';
-            document.getElementById('custom-payment-container').style.display = 'none';
-            document.getElementById('custom-payment').value = '';
-            document.getElementById('desired-deadline').value = '';
-            document.getElementById('client-notes').value = '';
-            
-            // Очистка раздела материалов
-            const materialsContainer = document.getElementById('materials-container');
-            materialsContainer.innerHTML = '';
-            // Добавляем один пустой материал
-            addMaterialItem();
-            
-            // Очистка раздела временных затрат
-            const timeTasksContainer = document.getElementById('time-tasks-container');
-            timeTasksContainer.innerHTML = '';
-            // Добавляем задачи по умолчанию
-            initTimeTasks();
-            
-            // Очистка раздела амортизации
-            const equipmentContainer = document.getElementById('equipment-container');
-            equipmentContainer.innerHTML = '';
-            
-            // Очистка раздела ЗП
-            const salaryContainer = document.getElementById('salary-tasks-container');
-            salaryContainer.innerHTML = '';
-            
-            // Очистка раздела упаковки и доставки
-            const packagingContainer = document.getElementById('packaging-container');
-            const deliveryContainer = document.getElementById('delivery-container');
-            packagingContainer.innerHTML = '';
-            deliveryContainer.innerHTML = '';
-            // Добавляем по одному пустому пункту
-            addPackagingItem();
-            addDeliveryItem();
-            
-            // Сброс раздела накладных расходов к значениям по умолчанию
-            document.getElementById('electricity-tariff').value = '0.2';
-            document.getElementById('water-tariff').value = '10';
-            document.getElementById('heating-tariff').value = '25';
-            document.getElementById('office-supplies').value = '15';
-            document.getElementById('tags-materials').value = '10';
-            document.getElementById('marketing-cost').value = '50';
-            document.getElementById('planned-work-hours').value = '160';
-            
-            const monthlyPaymentInputs = document.querySelectorAll('.monthly-payment-item input[type="number"]');
-            monthlyPaymentInputs.forEach(input => {
-                input.value = '0';
-            });
-            
-            // Сброс раздела цены
-            document.getElementById('urgency-percent').value = '0';
-            document.getElementById('markup-percent').value = '10';
-            document.getElementById('tax-percent').value = '10';
-            
-            // Обновление итогового расчета
-            setTimeout(updateFinalCalculation, 100);
-            
-            // Обновление валюты
-            updateCurrencyInAllSections();
+            resetAllDataCompletely();
         }
 
         // Функция показа секции
@@ -2270,6 +2193,95 @@ searchInput.addEventListener('input', function() {
             if (sectionId === 'history') {
                 displayCalculationsHistory();
             }
+        }
+        // Функция полного сброса данных (ДОБАВЬТЕ ЭТУ ФУНКЦИЮ ЗДЕСЬ)
+        function resetAllDataCompletely() {
+            currentCalculationId = null;
+            
+            // Очистка всех полей формы
+            clearAllFormFields();
+            
+            // Инициализация с пустыми значениями
+            setTimeout(() => {
+                initAllSectionsWithDefaults();
+                updateCurrencyInAllSections();
+                setTimeout(updateFinalCalculation, 100);
+            }, 50);
+        }
+
+        // Функция очистки всех полей формы (ДОБАВЬТЕ ЭТУ ФУНКЦИЮ ЗДЕСЬ)
+        function clearAllFormFields() {
+            // Получаем все input, textarea, select элементы
+            const allInputs = document.querySelectorAll('input, textarea, select');
+            
+            allInputs.forEach(element => {
+                if (element.type === 'text' || element.type === 'tel' || element.type === 'email' || 
+                    element.type === 'number' || element.type === 'date') {
+                    element.value = '';
+                } else if (element.tagName === 'TEXTAREA') {
+                    element.value = '';
+                } else if (element.tagName === 'SELECT') {
+                    // Для селектов устанавливаем значение по умолчанию
+                    if (element.id === 'currency') {
+                        element.value = 'BYN';
+                    } else if (element.id === 'payment-method') {
+                        element.value = 'cash';
+                    } else {
+                        element.selectedIndex = 0;
+                    }
+                }
+            });
+            
+            // Особые случаи
+            const previewImage = document.getElementById('preview-image');
+            const imagePreviewContainer = document.getElementById('image-preview-container');
+            if (previewImage) previewImage.src = '#';
+            if (imagePreviewContainer) imagePreviewContainer.style.display = 'none';
+            
+            // Очистка контейнеров динамического контента
+            const dynamicContainers = [
+                'materials-container',
+                'time-tasks-container',
+                'equipment-container',
+                'salary-tasks-container',
+                'packaging-container',
+                'delivery-container',
+                'custom-params',
+                'selected-colors'
+            ];
+            
+            dynamicContainers.forEach(containerId => {
+                const container = document.getElementById(containerId);
+                if (container) container.innerHTML = '';
+            });
+            
+            // Очистка выбранных цветов
+            selectedColors.clear();
+        }
+
+        // Функция инициализации разделов с значениями по умолчанию (ДОБАВЬТЕ ЭТУ ФУНКЦИЮ ЗДЕСЬ)
+        function initAllSectionsWithDefaults() {
+            // Добавляем по одному пустому элементу в динамические разделы
+            addMaterialItem();
+            addPackagingItem();
+            addDeliveryItem();
+            
+            // Инициализируем задачи по умолчанию для времени
+            initTimeTasks();
+            
+            // Устанавливаем значения по умолчанию для накладных расходов
+            document.getElementById('electricity-tariff').value = '0.2';
+            document.getElementById('water-tariff').value = '10';
+            document.getElementById('heating-tariff').value = '25';
+            document.getElementById('office-supplies').value = '15';
+            document.getElementById('tags-materials').value = '10';
+            document.getElementById('marketing-cost').value = '50';
+            document.getElementById('planned-work-hours').value = '160';
+            
+            // Устанавливаем значения по умолчанию для цены
+            document.getElementById('urgency-percent').value = '0';
+            document.getElementById('markup-percent').value = '10';
+            document.getElementById('tax-percent').value = '10';
         }
 
         // Остальные функции остаются без изменений (getDescriptionData, loadDescriptionData, initClient, etc.)
@@ -3414,9 +3426,16 @@ function getClientData() {
                 totalSalaryElement.textContent = totalSalary.toFixed(2);
                 salaryCurrencyElement.textContent = currencySymbol;
                 setTimeout(updateFinalCalculation, 100);
+updateTotalSalary();
+                setTimeout(updateFinalCalculation, 100);
             }
             
-            // Функция обновления общей зарплаты
+           
+            
+            // Инициализация при загрузке страницы
+            window.updateSalaryFromTime();
+        }
+ // Функция обновления общей зарплаты
             function updateTotalSalary() {
                 const totalSalaryElement = document.getElementById('total-salary');
                 let total = 0;
@@ -3430,9 +3449,31 @@ function getClientData() {
                 
                 totalSalaryElement.textContent = total.toFixed(2);
             }
+        // Функция удаления расчета
+        function deleteCalculation(calculationId, index) {
+            if (!confirm('Вы уверены, что хотите удалить этот расчет? Это действие нельзя отменить.')) {
+                return;
+            }
             
-            // Инициализация при загрузке страницы
-            window.updateSalaryFromTime();
+            // Удаляем расчет из истории
+            const calculationIndex = calculationsHistory.findIndex(c => c.id === calculationId);
+            if (calculationIndex !== -1) {
+                calculationsHistory.splice(calculationIndex, 1);
+                
+                // Сохраняем обновленную историю
+                saveCalculationsHistory();
+                
+                // Обновляем отображение истории
+                displayCalculationsHistory();
+                
+                // Если удаленный расчет был текущим, сбрасываем данные
+                if (currentCalculationId === calculationId) {
+                    resetAllDataCompletely();
+                    currentCalculationId = null;
+                }
+                
+                alert('Расчет успешно удален.');
+            }
         }
 
         // Получение данных раздела ЗП
@@ -3450,34 +3491,36 @@ function getClientData() {
             });
         }
 
-        // Загрузка данных раздела ЗП
+                // Загрузка данных раздела ЗП
         function loadSalaryData(data) {
             if (!data) return;
             
             const salaryContainer = document.getElementById('salary-tasks-container');
             salaryContainer.innerHTML = '';
             
-            if (data.length > 0) {
+            if (data && data.length > 0) {
                 let totalSalary = 0;
                 
                 data.forEach(task => {
                     const salaryTask = document.createElement('div');
                     salaryTask.className = 'salary-task';
                     
-                   // Получаем валюту из раздела описания
+                    // Получаем валюту из раздела описания
                     const currency = document.getElementById('currency').value;
                     let currencySymbol = currency;
                     if (currency === 'custom') {
                         currencySymbol = document.getElementById('custom-currency').value || 'BYN';
                     }
-                    const salary = (parseFloat(task.time) / 60) * parseFloat(task.rate);
-                    totalSalary += salary;
+                    
+                    // Используем сохраненную зарплату напрямую, а не пересчитываем
+                    const salaryValue = parseFloat(task.salary) || 0;
+                    totalSalary += salaryValue;
                     
                     salaryTask.innerHTML = `
-                        <input type="text" value="${task.name}" readonly>
-                        <input type="number" value="${task.time}" readonly>
-                        <input type="number" value="${task.rate}" class="hourly-rate" min="0" step="0.01" placeholder="Ставка в ${currencySymbol}/час">
-                        <span>${salary.toFixed(2)} ${currencySymbol}</span>
+                        <input type="text" value="${task.name || ''}" readonly>
+                        <input type="number" value="${task.time || ''}" readonly>
+                        <input type="number" value="${task.rate || ''}" class="hourly-rate" min="0" step="0.01" placeholder="Ставка в ${currencySymbol}/час">
+                        <span>${salaryValue.toFixed(2)} ${currencySymbol}</span>
                     `;
                     
                     // Обработчик изменения ставки
@@ -3496,9 +3539,12 @@ function getClientData() {
                 });
                 
                 document.getElementById('total-salary').textContent = totalSalary.toFixed(2);
+                document.getElementById('salary-currency').textContent = currencySymbol;
             } else {
                 // Если нет данных, обновляем из временных затрат
-                window.updateSalaryFromTime();
+                if (window.updateSalaryFromTime) {
+                    window.updateSalaryFromTime();
+                }
             }
         }
 
